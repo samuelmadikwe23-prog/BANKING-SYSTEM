@@ -9,14 +9,20 @@ import java.util.List;
 public class TransactionDAO {
 
     public void record(String accountNumber, String type, double amount, double balanceAfter) {
-        String sql = "INSERT INTO transactions (account_number, txn_type, amount, balance_after) "
-                + "VALUES (?, ?, ?, ?)";
+        record(accountNumber, type, amount, balanceAfter, null);
+    }
+
+    public void record(String accountNumber, String type, double amount, double balanceAfter,
+                       String description) {
+        String sql = "INSERT INTO transactions (account_number, txn_type, amount, balance_after, "
+                + "description) VALUES (?, ?, ?, ?, ?)";
         try (Connection conn = DatabaseManager.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, accountNumber);
             ps.setString(2, type);
             ps.setDouble(3, amount);
             ps.setDouble(4, balanceAfter);
+            ps.setString(5, description);
             ps.executeUpdate();
         } catch (SQLException e) {
             throw new RuntimeException("Could not record transaction", e);
@@ -36,6 +42,7 @@ public class TransactionDAO {
                             rs.getString("txn_type"),
                             rs.getDouble("amount"),
                             rs.getDouble("balance_after"),
+                            rs.getString("description"),
                             rs.getTimestamp("created_at").toLocalDateTime()));
                 }
             }

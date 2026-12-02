@@ -56,6 +56,7 @@ public class TellerView {
     // customers tab
     private final TextField searchField = new TextField();
     private final ComboBox<String> filterBox = new ComboBox<>();
+    private final ComboBox<String> typeFilterBox = new ComboBox<>();
     private final TableView<CustomerSummary> table = new TableView<>();
     private final Label detailLabel = new Label("Select a customer to see their details.");
     private final Label customersMsg = new Label();
@@ -63,12 +64,20 @@ public class TellerView {
     private final Button deleteBtn = new Button("Delete customer");
 
     // register tab
+    private ToggleButton indTab;
+    private ToggleButton orgTab;
+    private GridPane individualGrid;
+    private GridPane organisationGrid;
     private final TextField regFirst = new TextField();
     private final TextField regLast = new TextField();
-    private final TextField regPhone = new TextField();
-    private final TextField regEmail = new TextField();
     private final TextField regId = new TextField();
     private final DatePicker regDob = new DatePicker();
+    private final TextField regOrg = new TextField();
+    private final TextField regReg = new TextField();
+    private final TextField regContactFirst = new TextField();
+    private final TextField regContactLast = new TextField();
+    private final TextField regPhone = new TextField();
+    private final TextField regEmail = new TextField();
     private final TextField regAddress = new TextField();
     private final Label regMsg = new Label();
     private final VBox regResult = new VBox(10);
@@ -79,6 +88,7 @@ public class TellerView {
     private final TextField openSearch = new TextField();
     private final ComboBox<CustomerSummary> openCustomerBox = new ComboBox<>();
     private final ComboBox<String> openTypeBox = new ComboBox<>();
+    private final TextField openName = new TextField();
     private final Label openRule = new Label();
     private final TextField openDeposit = new TextField();
     private final TextField openEmpName = new TextField();
@@ -180,16 +190,23 @@ public class TellerView {
     // ================= customers tab =================
 
     private VBox buildCustomersPane() {
-        searchField.setPromptText("Search by name, phone or ID number...");
+        searchField.setPromptText("Search by name, phone, ID or registration number...");
         HBox.setHgrow(searchField, Priority.ALWAYS);
         searchField.textProperty().addListener((o, a, b) -> refreshCustomers());
+
         filterBox.getItems().addAll("All", "With accounts", "Without accounts");
         filterBox.setValue("All");
         filterBox.setOnAction(e -> refreshCustomers());
-        HBox filters = new HBox(10, searchField, filterBox);
+
+        typeFilterBox.getItems().addAll("All types", "Individuals", "Organisations");
+        typeFilterBox.setValue("All types");
+        typeFilterBox.setOnAction(e -> refreshCustomers());
+
+        HBox filters = new HBox(10, searchField, filterBox, typeFilterBox);
 
         table.getColumns().add(column("ID", c -> String.valueOf(c.id())));
         table.getColumns().add(column("Name", CustomerSummary::name));
+        table.getColumns().add(column("Type", CustomerSummary::type));
         table.getColumns().add(column("Phone", CustomerSummary::phone));
         table.getColumns().add(column("Address", CustomerSummary::address));
         table.getColumns().add(column("Accounts", c -> String.valueOf(c.accountCount())));
@@ -220,8 +237,9 @@ public class TellerView {
 
     private void refreshCustomers() {
         String f = filterBox.getValue() == null ? "All" : filterBox.getValue();
+        String t = typeFilterBox.getValue() == null ? "All types" : typeFilterBox.getValue();
         table.setItems(FXCollections.observableArrayList(
-                customers.searchCustomers(searchField.getText(), f)));
+                customers.searchCustomers(searchField.getText(), f, t)));
         showDetail(null);
     }
 
@@ -235,13 +253,22 @@ public class TellerView {
         }
         Customer c = customers.getCustomer(s.id());
         StringBuilder sb = new StringBuilder();
-        sb.append(s.name())
-                .append("\nPhone: ").append(dash(c.getPhone()))
-                .append("     Email: ").append(dash(c.getEmail()))
-                .append("\nID number: ").append(dash(c.getIdNumber()))
-                .append("     Born: ")
-                .append(c.getDateOfBirth() == null ? "-" : DATE_FMT.format(c.getDateOfBirth()))
-                .append("\n");
+        if (c.isBusiness()) {
+            sb.append(c.getOrganisationName()).append("  (Organisation)")
+                    .append("\nRegistration number: ").append(dash(c.getRegistrationNumber()))
+                    .append("\nContact person: ").append(c.getFirstName()).append(" ").append(c.getSurname())
+                    .append("\nPhone: ").append(dash(c.getPhone()))
+                    .append("     Email: ").append(dash(c.getEmail()))
+                    .append("\n");
+        } else {
+            sb.append(s.name())
+                    .append("\nPhone: ").append(dash(c.getPhone()))
+                    .append("     Email: ").append(dash(c.getEmail()))
+                    .append("\nID number: ").append(dash(c.getIdNumber()))
+                    .append("     Born: ")
+                    .append(c.getDateOfBirth() == null ? "-" : DATE_FMT.format(c.getDateOfBirth()))
+                    .append("\n");
+        }
         List<String> numbers = customers.getAccountNumbers(s.id());
         if (numbers.isEmpty()) {
             sb.append("\nNo accounts yet.");
@@ -275,12 +302,49 @@ public class TellerView {
 
     // ================= register tab =================
 
+    private GridPane twoColumnGrid() {
+        GridPane g = new GridPane();
+        g.setHgap(14);
+        g.setVgap(6);
+        ColumnConstraints left = new ColumnConstraints();
+        left.setPercentWidth(50);
+        ColumnConstraints right = new ColumnConstraints();
+        right.setPercentWidth(50);
+        g.getColumnConstraints().addAll(left, right);
+        return g;
+    }
+
+    private ToggleButton typeToggle(String text) {
+        ToggleButton b = new ToggleButton(text);
+        b.getStyleClass().add("nav-button");
+        return b;
+    }
+
     private VBox buildRegisterPane() {
+        indTab = typeToggle("Individual");
+        orgTab = typeToggle("Organisation");
+        ToggleGroup typeGroup = new ToggleGroup();
+        indTab.setToggleGroup(typeGroup);
+        orgTab.setToggleGroup(typeGroup);
+        indTab.setSelected(true);
+        typeGroup.selectedToggleProperty().addListener((o, old, now) -> {
+            if (now == null && old != null) {
+                old.setSelected(true);
+            } else {
+                updateRegisterFields();
+            }
+        });
+        HBox typeRow = new HBox(8, indTab, orgTab);
+
         regFirst.setPromptText("First name");
         regLast.setPromptText("Surname");
+        regId.setPromptText("9 digits");
+        regOrg.setPromptText("Company or organisation name");
+        regReg.setPromptText("e.g. BW0001234567");
+        regContactFirst.setPromptText("Contact first name");
+        regContactLast.setPromptText("Contact surname");
         regPhone.setPromptText("e.g. 71234567");
         regEmail.setPromptText("name@example.com");
-        regId.setPromptText("9 digits");
         regAddress.setPromptText("Address");
 
         regDob.setPromptText("dd/mm/yyyy");
@@ -304,28 +368,35 @@ public class TellerView {
             }
         });
 
-        GridPane form = new GridPane();
-        form.setHgap(14);
-        form.setVgap(6);
-        ColumnConstraints left = new ColumnConstraints();
-        left.setPercentWidth(50);
-        ColumnConstraints right = new ColumnConstraints();
-        right.setPercentWidth(50);
-        form.getColumnConstraints().addAll(left, right);
-        form.add(fieldLabel("FIRST NAME"), 0, 0);
-        form.add(regFirst, 0, 1);
-        form.add(fieldLabel("SURNAME"), 1, 0);
-        form.add(regLast, 1, 1);
-        form.add(fieldLabel("PHONE NUMBER"), 0, 2);
-        form.add(regPhone, 0, 3);
-        form.add(fieldLabel("EMAIL"), 1, 2);
-        form.add(regEmail, 1, 3);
-        form.add(fieldLabel("ID (OMANG) NUMBER"), 0, 4);
-        form.add(regId, 0, 5);
-        form.add(fieldLabel("DATE OF BIRTH"), 1, 4);
-        form.add(regDob, 1, 5);
-        form.add(fieldLabel("ADDRESS"), 0, 6, 2, 1);
-        form.add(regAddress, 0, 7, 2, 1);
+        individualGrid = twoColumnGrid();
+        individualGrid.add(fieldLabel("FIRST NAME"), 0, 0);
+        individualGrid.add(regFirst, 0, 1);
+        individualGrid.add(fieldLabel("SURNAME"), 1, 0);
+        individualGrid.add(regLast, 1, 1);
+        individualGrid.add(fieldLabel("ID (OMANG) NUMBER"), 0, 2);
+        individualGrid.add(regId, 0, 3);
+        individualGrid.add(fieldLabel("DATE OF BIRTH"), 1, 2);
+        individualGrid.add(regDob, 1, 3);
+
+        organisationGrid = twoColumnGrid();
+        organisationGrid.add(fieldLabel("ORGANISATION NAME"), 0, 0);
+        organisationGrid.add(regOrg, 0, 1);
+        organisationGrid.add(fieldLabel("REGISTRATION NUMBER"), 1, 0);
+        organisationGrid.add(regReg, 1, 1);
+        organisationGrid.add(fieldLabel("CONTACT FIRST NAME"), 0, 2);
+        organisationGrid.add(regContactFirst, 0, 3);
+        organisationGrid.add(fieldLabel("CONTACT SURNAME"), 1, 2);
+        organisationGrid.add(regContactLast, 1, 3);
+
+        GridPane contactGrid = twoColumnGrid();
+        contactGrid.add(fieldLabel("PHONE NUMBER"), 0, 0);
+        contactGrid.add(regPhone, 0, 1);
+        contactGrid.add(fieldLabel("EMAIL"), 1, 0);
+        contactGrid.add(regEmail, 1, 1);
+        contactGrid.add(fieldLabel("ADDRESS"), 0, 2, 2, 1);
+        contactGrid.add(regAddress, 0, 3, 2, 1);
+
+        updateRegisterFields();
 
         Button reg = new Button("Register customer");
         reg.setOnAction(e -> register());
@@ -353,17 +424,32 @@ public class TellerView {
         regResult.getStyleClass().add("note");
         hideRegResult();
 
-        return card(sectionTitle("Register a new customer"), form, buttons, regMsg, regResult);
+        return card(sectionTitle("Register a new customer"), typeRow,
+                individualGrid, organisationGrid, contactGrid, buttons, regMsg, regResult);
+    }
+
+    private void updateRegisterFields() {
+        boolean org = orgTab != null && orgTab.isSelected();
+        setShown(individualGrid, !org);
+        setShown(organisationGrid, org);
     }
 
     private void register() {
         try {
-            LocalDate dob = regDob.getConverter().fromString(regDob.getEditor().getText());
-            RegistrationResult r = customers.registerWithLogin(
-                    regFirst.getText(), regLast.getText(), regAddress.getText(),
-                    regPhone.getText(), regEmail.getText(), regId.getText(), dob);
+            RegistrationResult r;
+            if (orgTab.isSelected()) {
+                r = customers.registerBusinessWithLogin(
+                        regOrg.getText(), regReg.getText(),
+                        regContactFirst.getText(), regContactLast.getText(),
+                        regAddress.getText(), regPhone.getText(), regEmail.getText());
+            } else {
+                LocalDate dob = regDob.getConverter().fromString(regDob.getEditor().getText());
+                r = customers.registerWithLogin(
+                        regFirst.getText(), regLast.getText(), regAddress.getText(),
+                        regPhone.getText(), regEmail.getText(), regId.getText(), dob);
+            }
             lastRegistered = r;
-            regSummary.setText(r.customer().getFirstName() + " " + r.customer().getSurname()
+            regSummary.setText(r.customer().getDisplayName()
                     + " (#" + r.customer().getId() + ") is now registered.");
             regCreds.setText("Login username: " + r.username()
                     + "     Temporary password: " + r.tempPassword()
@@ -381,12 +467,16 @@ public class TellerView {
     private void clearRegisterForm() {
         regFirst.clear();
         regLast.clear();
-        regPhone.clear();
-        regEmail.clear();
         regId.clear();
-        regAddress.clear();
         regDob.setValue(null);
         regDob.getEditor().clear();
+        regOrg.clear();
+        regReg.clear();
+        regContactFirst.clear();
+        regContactLast.clear();
+        regPhone.clear();
+        regEmail.clear();
+        regAddress.clear();
     }
 
     private void hideRegResult() {
@@ -397,16 +487,19 @@ public class TellerView {
     // ================= open account tab =================
 
     private VBox buildOpenPane() {
-        openSearch.setPromptText("Type a name, phone or ID number to find the customer...");
+        openSearch.setPromptText("Type a name, phone, ID or registration number...");
         openSearch.textProperty().addListener((o, a, b) -> loadOpenCustomers());
         openCustomerBox.setPromptText("Choose customer");
         openCustomerBox.setMaxWidth(Double.MAX_VALUE);
         openCustomerBox.setConverter(SUMMARY_CONVERTER);
+        openCustomerBox.valueProperty().addListener((o, a, sel) -> updateTypeChoices(sel));
 
-        openTypeBox.getItems().addAll("Savings", "Investment", "Cheque");
         openTypeBox.setPromptText("Choose account type");
         openTypeBox.setMaxWidth(Double.MAX_VALUE);
         openTypeBox.setOnAction(e -> updateOpenFields());
+        updateTypeChoices(null);
+
+        openName.setPromptText("e.g. Holiday Fund (leave blank for a default name)");
 
         openRule.getStyleClass().add("muted");
         openRule.setWrapText(true);
@@ -434,7 +527,23 @@ public class TellerView {
         return card(sectionTitle("Open an account"),
                 fieldLabel("FIND CUSTOMER"), openSearch, openCustomerBox,
                 fieldLabel("ACCOUNT TYPE"), openTypeBox, openRule,
+                fieldLabel("ACCOUNT NAME (OPTIONAL)"), openName,
                 openDepositBox, openEmployerBox, hint, buttons, openMsg);
+    }
+
+    // organisations cannot open cheque accounts (cheque accounts are for employed people)
+    private void updateTypeChoices(CustomerSummary sel) {
+        boolean org = sel != null && "Organisation".equals(sel.type());
+        String current = openTypeBox.getValue();
+        openTypeBox.getItems().setAll(org
+                ? List.of("Savings", "Investment")
+                : List.of("Savings", "Investment", "Cheque"));
+        if (current != null && openTypeBox.getItems().contains(current)) {
+            openTypeBox.setValue(current);
+        } else {
+            openTypeBox.setValue(null);
+        }
+        updateOpenFields();
     }
 
     private void loadOpenCustomers() {
@@ -463,7 +572,7 @@ public class TellerView {
         } else if (inv) {
             openRule.setText("Earns 5% interest monthly. Minimum opening deposit is BWP 500.");
         } else if (chq) {
-            openRule.setText("For salaried customers. Employer details are required. No interest.");
+            openRule.setText("For salaried individuals. Employer details are required. No interest.");
         } else {
             openRule.setText("Choose an account type to see what is needed.");
         }
@@ -482,19 +591,21 @@ public class TellerView {
         }
         try {
             Customer c = customers.getCustomer(owner.id());
+            String name = openName.getText();
             Account a = switch (type) {
-                case "Savings" -> customers.openSavings(c);
-                case "Investment" -> customers.openInvestment(c, parseAmount(openDeposit.getText()));
-                default -> customers.openCheque(c, openEmpName.getText().trim(),
+                case "Savings" -> customers.openSavings(c, name);
+                case "Investment" -> customers.openInvestment(c, name, parseAmount(openDeposit.getText()));
+                default -> customers.openCheque(c, name, openEmpName.getText().trim(),
                         openEmpAddress.getText().trim());
             };
             openTypeBox.setValue(null);
+            openName.clear();
             openDeposit.clear();
             openEmpName.clear();
             openEmpAddress.clear();
             updateOpenFields();
-            setMessage(openMsg, type + " account " + a.getAccountNumber()
-                    + " opened for " + owner.name() + ".", true);
+            setMessage(openMsg, "'" + a.getDisplayName() + "' (" + type + " account "
+                    + a.getAccountNumber() + ") opened for " + owner.name() + ".", true);
         } catch (NumberFormatException ex) {
             setMessage(openMsg, "Enter a valid initial deposit, for example 500.", false);
         } catch (IllegalArgumentException ex) {
@@ -508,6 +619,7 @@ public class TellerView {
         openSearch.clear();
         openCustomerBox.setValue(null);
         openTypeBox.setValue(null);
+        openName.clear();
         openDeposit.clear();
         openEmpName.clear();
         openEmpAddress.clear();

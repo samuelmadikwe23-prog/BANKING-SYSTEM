@@ -7,6 +7,10 @@ public class ChequeAccount extends Account {
     public ChequeAccount(String accountNumber, String branch, Customer owner,
                          String employerName, String employerAddress) {
         super(accountNumber, branch, owner);
+        if (owner.isBusiness()) {
+            throw new IllegalArgumentException(
+                    "Cheque accounts are only for employed individuals, not organisations");
+        }
         if (employerName == null || employerName.isBlank()
                 || employerAddress == null || employerAddress.isBlank()) {
             throw new IllegalArgumentException("Cheque account requires employer details");

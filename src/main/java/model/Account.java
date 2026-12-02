@@ -2,6 +2,7 @@ package model;
 
 public abstract class Account {
     private String accountNumber;
+    private String name;
     private double balance;
     private String branch;
     private Customer owner;
@@ -33,6 +34,25 @@ public abstract class Account {
     // Used by the DAO to restore a balance loaded from the database
     public void restoreBalance(double balance) { this.balance = balance; }
 
+    // empties the account when it is closed, and returns what was in it
+    public double closeOut() {
+        double remaining = balance;
+        balance = 0;
+        return remaining;
+    }
+
+    // "Savings", "Investment" or "Cheque"
+    public String getTypeName() {
+        return getClass().getSimpleName().replace("Account", "");
+    }
+
+    // the name the customer chose, or the type if no name was given
+    public String getDisplayName() {
+        return (name == null || name.isBlank()) ? getTypeName() : name;
+    }
+
+    public void setName(String name) { this.name = name; }
+    public String getName() { return name; }
     public double getBalance() { return balance; }
     public String getAccountNumber() { return accountNumber; }
     public String getBranch() { return branch; }

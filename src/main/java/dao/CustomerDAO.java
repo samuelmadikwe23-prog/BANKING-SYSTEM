@@ -10,7 +10,8 @@ public class CustomerDAO {
 
     public void save(Customer c) {
         String sql = "INSERT INTO customers (first_name, surname, address, phone, email, "
-                + "id_number, date_of_birth) VALUES (?, ?, ?, ?, ?, ?, ?)";
+                + "id_number, date_of_birth, customer_type, organisation_name, "
+                + "registration_number) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (Connection conn = DatabaseManager.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             bind(ps, c);
@@ -58,11 +59,12 @@ public class CustomerDAO {
 
     public void update(Customer c) {
         String sql = "UPDATE customers SET first_name = ?, surname = ?, address = ?, phone = ?, "
-                + "email = ?, id_number = ?, date_of_birth = ? WHERE customer_id = ?";
+                + "email = ?, id_number = ?, date_of_birth = ?, customer_type = ?, "
+                + "organisation_name = ?, registration_number = ? WHERE customer_id = ?";
         try (Connection conn = DatabaseManager.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             bind(ps, c);
-            ps.setInt(8, c.getId());
+            ps.setInt(11, c.getId());
             ps.executeUpdate();
         } catch (SQLException e) {
             throw new RuntimeException("Could not update customer", e);
@@ -92,6 +94,9 @@ public class CustomerDAO {
         } else {
             ps.setDate(7, Date.valueOf(c.getDateOfBirth()));
         }
+        ps.setString(8, c.getCustomerType());
+        ps.setString(9, c.getOrganisationName());
+        ps.setString(10, c.getRegistrationNumber());
     }
 
     private Customer mapRow(ResultSet rs) throws SQLException {
@@ -105,6 +110,10 @@ public class CustomerDAO {
                 rs.getString("id_number"),
                 dob == null ? null : dob.toLocalDate());
         c.setId(rs.getInt("customer_id"));
+        if (Customer.BUSINESS.equals(rs.getString("customer_type"))) {
+            c.setBusinessDetails(rs.getString("organisation_name"),
+                    rs.getString("registration_number"));
+        }
         return c;
     }
 }

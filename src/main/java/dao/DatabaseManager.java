@@ -6,7 +6,9 @@ import java.sql.SQLException;
 import java.sql.Statement;
 
 public class DatabaseManager {
-    private static final String URL = "jdbc:h2:./data/bank";
+    private static final String URL = "jdbc:h2:"
+            + System.getProperty("user.home").replace('\\', '/')
+            + "/SwiftPass/bank;DB_CLOSE_DELAY=-1";
     private static final String USER = "sa";
     private static final String PASSWORD = "";
 
@@ -63,7 +65,12 @@ public class DatabaseManager {
                 "ALTER TABLE customers ADD COLUMN IF NOT EXISTS phone VARCHAR(20)",
                 "ALTER TABLE customers ADD COLUMN IF NOT EXISTS email VARCHAR(100)",
                 "ALTER TABLE customers ADD COLUMN IF NOT EXISTS id_number VARCHAR(20)",
-                "ALTER TABLE customers ADD COLUMN IF NOT EXISTS date_of_birth DATE"
+                "ALTER TABLE customers ADD COLUMN IF NOT EXISTS date_of_birth DATE",
+                "ALTER TABLE customers ADD COLUMN IF NOT EXISTS customer_type VARCHAR(20) DEFAULT 'INDIVIDUAL'",
+                "ALTER TABLE customers ADD COLUMN IF NOT EXISTS organisation_name VARCHAR(100)",
+                "ALTER TABLE customers ADD COLUMN IF NOT EXISTS registration_number VARCHAR(30)",
+                "ALTER TABLE accounts ADD COLUMN IF NOT EXISTS account_name VARCHAR(50)",
+                "ALTER TABLE transactions ADD COLUMN IF NOT EXISTS description VARCHAR(200)"
         };
 
         try (Connection conn = getConnection(); Statement st = conn.createStatement()) {

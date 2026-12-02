@@ -10,7 +10,8 @@ public class AccountDAO {
 
     public void save(Account a) {
         String sql = "INSERT INTO accounts (account_number, account_type, branch, balance, "
-                + "customer_id, employer_name, employer_address) VALUES (?, ?, ?, ?, ?, ?, ?)";
+                + "customer_id, employer_name, employer_address, account_name) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
         try (Connection conn = DatabaseManager.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, a.getAccountNumber());
@@ -25,6 +26,7 @@ public class AccountDAO {
                 ps.setNull(6, Types.VARCHAR);
                 ps.setNull(7, Types.VARCHAR);
             }
+            ps.setString(8, a.getName());
             ps.executeUpdate();
         } catch (SQLException e) {
             throw new RuntimeException("Could not save account", e);
@@ -33,7 +35,7 @@ public class AccountDAO {
 
     public List<Account> findByCustomer(Customer owner) {
         List<Account> accounts = new ArrayList<>();
-        String sql = "SELECT * FROM accounts WHERE customer_id = ?";
+        String sql = "SELECT * FROM accounts WHERE customer_id = ? ORDER BY account_number";
         try (Connection conn = DatabaseManager.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, owner.getId());
@@ -120,6 +122,7 @@ public class AccountDAO {
             default -> throw new SQLException("Unknown account type: " + type);
         }
         a.restoreBalance(balance);
+        a.setName(rs.getString("account_name"));
         return a;
     }
 }
