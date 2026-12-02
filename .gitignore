@@ -1,3 +1,6 @@
 target/
 data/
 .idea/
+dist/
+dist_old/
+jpackage-input/
